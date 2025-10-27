@@ -1,0 +1,111 @@
+import { getDatabase } from '../database/db.js';
+import { createRelation, getRelations } from '../database/queries.js';
+import { CreateRelationInput, GetRelationsInput } from '../types/index.js';
+
+/**
+ * Schema for create_relation tool
+ */
+export const createRelationSchema = {
+  type: "object" as const,
+  properties: {
+    source_id: {
+      type: "string",
+      description: "출발 노드 ID"
+    },
+    target_id: {
+      type: "string",
+      description: "도착 노드 ID"
+    },
+    relation_type: {
+      type: "string",
+      enum: ["depends_on", "related_to", "supersedes", "conflicts_with", "implements", "references"],
+      description: "관계 타입"
+    },
+    metadata: {
+      type: "object",
+      properties: {
+        reason: {
+          type: "string",
+          description: "관계의 이유"
+        },
+        strength: {
+          type: "number",
+          description: "관계의 강도 (0.0 ~ 1.0)"
+        }
+      },
+      description: "추가 메타데이터"
+    }
+  },
+  required: ["source_id", "target_id", "relation_type"]
+};
+
+/**
+ * Schema for get_relations tool
+ */
+export const getRelationsSchema = {
+  type: "object" as const,
+  properties: {
+    node_id: {
+      type: "string",
+      description: "조회할 노드 ID"
+    },
+    direction: {
+      type: "string",
+      enum: ["incoming", "outgoing", "both"],
+      description: "관계 방향 (기본값: both)"
+    },
+    relation_type: {
+      type: "string",
+      enum: ["depends_on", "related_to", "supersedes", "conflicts_with", "implements", "references"],
+      description: "관계 타입 필터"
+    }
+  },
+  required: ["node_id"]
+};
+
+/**
+ * Handle create_relation tool call
+ */
+export function handleCreateRelation(args: any) {
+  const db = getDatabase();
+  const input: CreateRelationInput = {
+    source_id: args.source_id,
+    target_id: args.target_id,
+    relation_type: args.relation_type,
+    metadata: args.metadata
+  };
+
+  const result = createRelation(db, input);
+
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(result, null, 2)
+      }
+    ]
+  };
+}
+
+/**
+ * Handle get_relations tool call
+ */
+export function handleGetRelations(args: any) {
+  const db = getDatabase();
+  const input: GetRelationsInput = {
+    node_id: args.node_id,
+    direction: args.direction,
+    relation_type: args.relation_type
+  };
+
+  const result = getRelations(db, input);
+
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(result, null, 2)
+      }
+    ]
+  };
+}
