@@ -1,6 +1,8 @@
 import { getDatabase } from '../database/db.js';
 import { getTree } from '../database/queries.js';
 import { GetTreeInput } from '../types/index.js';
+import { wrapHandler } from '../utils/errors.js';
+import { validateUUID, validateNumber } from '../utils/validation.js';
 
 /**
  * Schema for get_tree tool
@@ -22,7 +24,15 @@ export const getTreeSchema = {
 /**
  * Handle get_tree tool call
  */
-export function handleGetTree(args: any) {
+export const handleGetTree = wrapHandler((args: any) => {
+  if (args.parent_id !== undefined && args.parent_id !== null) {
+    validateUUID(args.parent_id, 'parent_id');
+  }
+
+  if (args.max_depth !== undefined) {
+    validateNumber(args.max_depth, 'max_depth', { min: 1, max: 10, integer: true });
+  }
+
   const db = getDatabase();
   const input: GetTreeInput = {
     parent_id: args.parent_id,
@@ -39,4 +49,4 @@ export function handleGetTree(args: any) {
       }
     ]
   };
-}
+});

@@ -10,7 +10,8 @@ let db: Database.Database | null = null;
  * Get database path from environment or use default
  */
 function getDatabasePath(): string {
-  const envPath = process.env.KNOWLEDGE_DB_PATH;
+  // Support multiple environment variable names for flexibility
+  const envPath = process.env.KNOWLEDGE_DB_PATH || process.env.DB_PATH;
   if (envPath) {
     return envPath;
   }
@@ -24,20 +25,36 @@ function getDatabasePath(): string {
 }
 
 /**
+ * Initialize database connection
+ */
+export function initializeDatabase(): Database.Database {
+  if (db) {
+    return db;
+  }
+
+  const dbPath = getDatabasePath();
+  db = new Database(dbPath);
+
+  // Enable foreign keys
+  db.pragma('foreign_keys = ON');
+
+  // Initialize schema
+  initializeSchema(db);
+
+  // Only log in non-test environments
+  if (dbPath !== ':memory:' && process.env.NODE_ENV !== 'test') {
+    console.error(`Database initialized at: ${dbPath}`);
+  }
+
+  return db;
+}
+
+/**
  * Initialize or get existing database connection
  */
 export function getDatabase(): Database.Database {
   if (!db) {
-    const dbPath = getDatabasePath();
-    db = new Database(dbPath);
-
-    // Enable foreign keys
-    db.pragma('foreign_keys = ON');
-
-    // Initialize schema
-    initializeSchema(db);
-
-    console.error(`Database initialized at: ${dbPath}`);
+    return initializeDatabase();
   }
 
   return db;

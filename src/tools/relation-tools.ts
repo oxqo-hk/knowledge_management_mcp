@@ -1,6 +1,8 @@
 import { getDatabase } from '../database/db.js';
 import { createRelation, getRelations } from '../database/queries.js';
-import { CreateRelationInput, GetRelationsInput } from '../types/index.js';
+import { CreateRelationInput, GetRelationsInput, RelationType } from '../types/index.js';
+import { wrapHandler } from '../utils/errors.js';
+import { validateRequired, validateEnum, validateUUID, validateNumber } from '../utils/validation.js';
 
 /**
  * Schema for create_relation tool
@@ -66,12 +68,21 @@ export const getRelationsSchema = {
 /**
  * Handle create_relation tool call
  */
-export function handleCreateRelation(args: any) {
+export const handleCreateRelation = wrapHandler((args: any) => {
+  validateRequired(args, ['source_id', 'target_id', 'relation_type'], 'create_relation');
+  validateUUID(args.source_id, 'source_id');
+  validateUUID(args.target_id, 'target_id');
+  validateEnum(args.relation_type, 'relation_type', ['depends_on', 'related_to', 'supersedes', 'conflicts_with', 'implements', 'references'] as const);
+
+  if (args.metadata?.strength !== undefined) {
+    validateNumber(args.metadata.strength, 'metadata.strength', { min: 0, max: 1 });
+  }
+
   const db = getDatabase();
   const input: CreateRelationInput = {
     source_id: args.source_id,
     target_id: args.target_id,
-    relation_type: args.relation_type,
+    relation_type: args.relation_type as RelationType,
     metadata: args.metadata
   };
 
@@ -85,12 +96,23 @@ export function handleCreateRelation(args: any) {
       }
     ]
   };
-}
+});
 
 /**
  * Handle get_relations tool call
  */
-export function handleGetRelations(args: any) {
+export const handleGetRelations = wrapHandler((args: any) => {
+  validateRequired(args, ['node_id'], 'get_relations');
+  validateUUID(args.node_id, 'node_id');
+
+  if (args.direction !== undefined) {
+    validateEnum(args.direction, 'direction', ['incoming', 'outgoing', 'both'] as const);
+  }
+
+  if (args.relation_type !== undefined) {
+    validateEnum(args.relation_type, 'relation_type', ['depends_on', 'related_to', 'supersedes', 'conflicts_with', 'implements', 'references'] as const);
+  }
+
   const db = getDatabase();
   const input: GetRelationsInput = {
     node_id: args.node_id,
@@ -108,4 +130,4 @@ export function handleGetRelations(args: any) {
       }
     ]
   };
-}
+});

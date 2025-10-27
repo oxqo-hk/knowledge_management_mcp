@@ -1,6 +1,8 @@
 import { getDatabase } from '../database/db.js';
 import { searchNodes } from '../database/queries.js';
 import { SearchNodesInput } from '../types/index.js';
+import { wrapHandler } from '../utils/errors.js';
+import { validateEnum, validateArray, validateString, validateUUID, validateNumber } from '../utils/validation.js';
 
 /**
  * Schema for search_nodes tool
@@ -96,7 +98,58 @@ export const searchNodesSchema = {
 /**
  * Handle search_nodes tool call
  */
-export function handleSearchNodes(args: any) {
+export const handleSearchNodes = wrapHandler((args: any) => {
+  // Validate optional fields
+  if (args.query !== undefined) {
+    validateString(args.query, 'query', { minLength: 1 });
+  }
+
+  if (args.type !== undefined) {
+    validateEnum(args.type, 'type', ['policy', 'procedure', 'decision', 'knowledge', 'meeting', 'template', 'reference'] as const);
+  }
+
+  if (args.keywords !== undefined) {
+    validateArray(args.keywords, 'keywords', {
+      itemValidator: (item) => validateString(item, 'keyword', { minLength: 1 })
+    });
+  }
+
+  if (args.tags !== undefined) {
+    validateArray(args.tags, 'tags', {
+      itemValidator: (item) => validateString(item, 'tag', { minLength: 1 })
+    });
+  }
+
+  if (args.parent_id !== undefined && args.parent_id !== null) {
+    validateUUID(args.parent_id, 'parent_id');
+  }
+
+  if (args.related_to !== undefined) {
+    validateUUID(args.related_to.node_id, 'related_to.node_id');
+    if (args.related_to.direction !== undefined) {
+      validateEnum(args.related_to.direction, 'related_to.direction', ['incoming', 'outgoing', 'both'] as const);
+    }
+    if (args.related_to.max_hops !== undefined) {
+      validateNumber(args.related_to.max_hops, 'related_to.max_hops', { min: 1, max: 10, integer: true });
+    }
+  }
+
+  if (args.sort_by !== undefined) {
+    validateEnum(args.sort_by, 'sort_by', ['relevance', 'created_at', 'updated_at', 'title'] as const);
+  }
+
+  if (args.sort_order !== undefined) {
+    validateEnum(args.sort_order, 'sort_order', ['asc', 'desc'] as const);
+  }
+
+  if (args.limit !== undefined) {
+    validateNumber(args.limit, 'limit', { min: 1, max: 1000, integer: true });
+  }
+
+  if (args.offset !== undefined) {
+    validateNumber(args.offset, 'offset', { min: 0, integer: true });
+  }
+
   const db = getDatabase();
   const input: SearchNodesInput = {
     query: args.query,
@@ -126,4 +179,4 @@ export function handleSearchNodes(args: any) {
       }
     ]
   };
-}
+});
