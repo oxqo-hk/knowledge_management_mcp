@@ -13,7 +13,6 @@ import {
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { KnowledgeError } from './types/index.js';
 
 // Tool handlers
 import {
@@ -117,46 +116,37 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
-  try {
-    switch (name) {
-      case 'create_node':
-        return handleCreateNode(args);
+  // All error handling is now done in individual handlers via wrapHandler
+  switch (name) {
+    case 'create_node':
+      return handleCreateNode(args);
 
-      case 'get_node':
-        return handleGetNode(args);
+    case 'get_node':
+      return handleGetNode(args);
 
-      case 'update_node':
-        return handleUpdateNode(args);
+    case 'update_node':
+      return handleUpdateNode(args);
 
-      case 'delete_node':
-        return handleDeleteNode(args);
+    case 'delete_node':
+      return handleDeleteNode(args);
 
-      case 'search_nodes':
-        return handleSearchNodes(args);
+    case 'search_nodes':
+      return handleSearchNodes(args);
 
-      case 'create_relation':
-        return handleCreateRelation(args);
+    case 'create_relation':
+      return handleCreateRelation(args);
 
-      case 'get_relations':
-        return handleGetRelations(args);
+    case 'get_relations':
+      return handleGetRelations(args);
 
-      case 'get_tree':
-        return handleGetTree(args);
+    case 'get_tree':
+      return handleGetTree(args);
 
-      default:
-        throw new McpError(
-          ErrorCode.MethodNotFound,
-          `Unknown tool: ${name}`
-        );
-    }
-  } catch (error) {
-    if (error instanceof KnowledgeError) {
+    default:
       throw new McpError(
-        ErrorCode.InternalError,
-        `${error.code}: ${error.message}`
+        ErrorCode.MethodNotFound,
+        `Unknown tool: ${name}`
       );
-    }
-    throw error;
   }
 });
 

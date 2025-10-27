@@ -267,9 +267,9 @@ export function searchNodes(
 
   // FTS search
   if (input.query) {
-    query += ' LEFT JOIN nodes_fts fts ON fts.rowid = n.rowid';
-    countQuery += ' LEFT JOIN nodes_fts fts ON fts.rowid = n.rowid';
-    conditions.push('fts.nodes_fts MATCH :query');
+    query += ' JOIN nodes_fts fts ON n.rowid = fts.rowid';
+    countQuery += ' JOIN nodes_fts fts ON n.rowid = fts.rowid';
+    conditions.push('nodes_fts MATCH :query');
     params.query = input.query;
   }
 
@@ -413,9 +413,7 @@ function getRelatedNodeIds(
         CASE
           WHEN :direction = 'outgoing' THEN r.target_id
           WHEN :direction = 'incoming' THEN r.source_id
-          ELSE COALESCE(
-            CASE WHEN r.source_id = rn.id THEN r.target_id ELSE r.source_id END
-          )
+          ELSE CASE WHEN r.source_id = rn.id THEN r.target_id ELSE r.source_id END
         END,
         rn.hop + 1
       FROM related_nodes rn

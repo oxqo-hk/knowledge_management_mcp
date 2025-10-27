@@ -1,6 +1,14 @@
 import { getDatabase } from '../database/db.js';
 import { createNode, getNode, updateNode, deleteNode } from '../database/queries.js';
-import { CreateNodeInput, UpdateNodeInput } from '../types/index.js';
+import { CreateNodeInput, UpdateNodeInput, NodeType } from '../types/index.js';
+import { wrapHandler } from '../utils/errors.js';
+import {
+  validateRequired,
+  validateString,
+  validateArray,
+  validateEnum,
+  validateUUID
+} from '../utils/validation.js';
 
 /**
  * Schema for create_node tool
@@ -155,10 +163,33 @@ export const deleteNodeSchema = {
 /**
  * Handle create_node tool call
  */
-export function handleCreateNode(args: any) {
+export const handleCreateNode = wrapHandler((args: any) => {
+  // Validate required fields
+  validateRequired(args, ['type', 'title', 'summary', 'content', 'keywords', 'entities'], 'create_node');
+
+  // Validate field types
+  validateEnum(args.type, 'type', ['policy', 'procedure', 'decision', 'knowledge', 'meeting', 'template', 'reference'] as const);
+  validateString(args.title, 'title', { minLength: 1, maxLength: 500 });
+  validateString(args.summary, 'summary', { minLength: 1, maxLength: 2000 });
+  validateString(args.content, 'content', { minLength: 1 });
+  validateArray(args.keywords, 'keywords', {
+    minLength: 1,
+    itemValidator: (item) => validateString(item, 'keyword', { minLength: 1 })
+  });
+
+  if (args.tags !== undefined && args.tags !== null) {
+    validateArray(args.tags, 'tags', {
+      itemValidator: (item) => validateString(item, 'tag', { minLength: 1 })
+    });
+  }
+
+  if (args.parent_id !== undefined && args.parent_id !== null) {
+    validateUUID(args.parent_id, 'parent_id');
+  }
+
   const db = getDatabase();
   const input: CreateNodeInput = {
-    type: args.type,
+    type: args.type as NodeType,
     title: args.title,
     summary: args.summary,
     content: args.content,
@@ -180,12 +211,15 @@ export function handleCreateNode(args: any) {
       }
     ]
   };
-}
+});
 
 /**
  * Handle get_node tool call
  */
-export function handleGetNode(args: any) {
+export const handleGetNode = wrapHandler((args: any) => {
+  validateRequired(args, ['node_id'], 'get_node');
+  validateUUID(args.node_id, 'node_id');
+
   const db = getDatabase();
   const node = getNode(db, args.node_id);
 
@@ -197,12 +231,27 @@ export function handleGetNode(args: any) {
       }
     ]
   };
-}
+});
 
 /**
  * Handle update_node tool call
  */
-export function handleUpdateNode(args: any) {
+export const handleUpdateNode = wrapHandler((args: any) => {
+  validateRequired(args, ['node_id', 'updates'], 'update_node');
+  validateUUID(args.node_id, 'node_id');
+
+  // Validate updates object
+  const updates = args.updates;
+  if (updates.type !== undefined) {
+    validateEnum(updates.type, 'updates.type', ['policy', 'procedure', 'decision', 'knowledge', 'meeting', 'template', 'reference'] as const);
+  }
+  if (updates.title !== undefined) {
+    validateString(updates.title, 'updates.title', { minLength: 1, maxLength: 500 });
+  }
+  if (updates.parent_id !== undefined && updates.parent_id !== null) {
+    validateUUID(updates.parent_id, 'updates.parent_id');
+  }
+
   const db = getDatabase();
   const input: UpdateNodeInput = {
     node_id: args.node_id,
@@ -219,12 +268,15 @@ export function handleUpdateNode(args: any) {
       }
     ]
   };
-}
+});
 
 /**
  * Handle delete_node tool call
  */
-export function handleDeleteNode(args: any) {
+export const handleDeleteNode = wrapHandler((args: any) => {
+  validateRequired(args, ['node_id'], 'delete_node');
+  validateUUID(args.node_id, 'node_id');
+
   const db = getDatabase();
   const result = deleteNode(db, args.node_id);
 
@@ -236,4 +288,4 @@ export function handleDeleteNode(args: any) {
       }
     ]
   };
-}
+});
